@@ -1,0 +1,635 @@
+{
+  "name": "call summary bikii",
+  "nodes": [
+    {
+      "parameters": {
+        "functionCode": "return [{ json: { transcriptId: $json.id, attempt: 0 } }];"
+      },
+      "id": "d82b038a-c153-4f6e-9daa-06f84a3a4cdc",
+      "name": "Init Poll State",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.assemblyai.com/v2/transcript/{{$json[\"transcriptId\"]}}",
+        "options": {},
+        "headerParametersUi": {
+          "parameter": [
+            {
+              "name": "Authorization",
+              "value": "bb90c1d9bfc4416d80011afe9b8f86a8"
+            }
+          ]
+        }
+      },
+      "id": "4112561b-50ff-4aa0-8649-acbfa1c3aa34",
+      "name": "Get Transcript Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{ json: { error: true, message: $json.error || 'Transcription failed', raw: $json } }];"
+      },
+      "id": "71ffbaa8-909c-4a88-addf-fdf5196b66f7",
+      "name": "Build Error Response",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        620,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.raw.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        840,
+        60
+      ],
+      "id": "30f00b74-c5fd-4fee-8dd0-16ce94587433",
+      "name": "Respond to Webhook7"
+    },
+    {
+      "parameters": {
+        "amount": 30
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        900,
+        -200
+      ],
+      "id": "ec5a1ce6-cccb-49de-8e28-9d32092cb932",
+      "name": "Wait",
+      "webhookId": "ec7b7522-ba72-44df-8b28-98fe666e56fc"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f5fd072f-a3f4-46a9-9989-f18fd2b2a26f",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "processing",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1340,
+        -200
+      ],
+      "id": "6048e0a9-5be9-40da-9ab3-06b92106c650",
+      "name": "If processing"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a777775c-10f5-4dbc-8df3-40c0782bba4e",
+              "leftValue": "={{ $('Get Transcript Status').item.json.status }}",
+              "rightValue": "completed",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        380,
+        80
+      ],
+      "id": "ba850b0c-2dc3-479a-a08f-72c9b64efd1d",
+      "name": "If transcript complted "
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.assemblyai.com/v2/upload",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "bb90c1d9bfc4416d80011afe9b8f86a8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "data_file",
+              "inputDataFieldName": "audio"
+            },
+            {
+              "name": "config",
+              "value": "{   \"type\": \"transcription\",   \"transcription_config\": {     \"language\": \"en\",     \"speaker_labels\": true   } }"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        -200
+      ],
+      "id": "d1f3b2fb-1d58-4d91-bdca-362ca7bae6fa",
+      "name": "Upload node"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.assemblyai.com/v2/transcript",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=bb90c1d9bfc4416d80011afe9b8f86a8"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"audio_url\": \"{{$json[\"upload_url\"]}}\",\n \"speaker_labels\": true,\n  \"speakers_expected\": 2,\n  \"punctuate\": true,\n  \"language_detection\": true\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        -200
+      ],
+      "id": "75cb23e2-1848-48c5-a6c7-f5fa7e15fdb3",
+      "name": "get_transcript"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the first item\nconst item = $input.item;\n\n// Check if binary 'audio' exists\nif (item.binary && item.binary.audio) {\n  return [\n    {\n      json: { fileType: 'audio' },\n      binary: { audio: item.binary.audio }\n    }\n  ];\n}\n\n// If no audio found, stop\nreturn [];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        20,
+        -200
+      ],
+      "id": "bfc49316-9410-403e-8236-24446d60cd5f",
+      "name": "audio report_file"
+    },
+    {
+      "parameters": {
+        "jsCode": "const transcript = $json.utterances\n  .map(u => `${u?.speaker || \"Unknown\"}: ${u?.text || \"\"}`)\n  .join(\"\\n\");\n\nreturn [{\n  json: {\n    transcriptText: transcript\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        80
+      ],
+      "id": "e83f6c13-afd9-4d42-ade8-4d7df76e4a27",
+      "name": "total transcript"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1400,
+        460
+      ],
+      "id": "05de77b6-bb37-463d-961e-631cd807877a",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        460
+      ],
+      "id": "82691c0c-310f-469c-ab85-e78eb194691b",
+      "name": "summary analytics call"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "f78fb8b3-06a5-4f17-b842-2ecb29c42b64",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -220,
+        -200
+      ],
+      "id": "eb6970d5-e3c5-420e-8fdb-b9555aca95ab",
+      "name": "Webhook",
+      "webhookId": "f78fb8b3-06a5-4f17-b842-2ecb29c42b64"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        280
+      ],
+      "id": "2c49b679-7aa1-44ed-b7a8-f526d4e7c4d8",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1400,
+        280
+      ],
+      "id": "2148c5d7-06ea-4171-89dc-e1624532a3db",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer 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"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{$json}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        280
+      ],
+      "id": "817d665f-0999-4611-96ff-85b57be8303f",
+      "name": "summary analytics call1"
+    },
+    {
+      "parameters": {
+        "jsCode": "// n8n Code node → prepare request body for Google Gemini (generateContent)\n// You will pass this output directly as {{$json}} into an HTTP Request node\n// POST to:\n// https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-pro:generateContent?key=YOUR_API_KEY\n\nconst transcriptText = $json.transcriptText ?? \"\";\n\nconst systemPrompt = `You are a rigorous sales capability analyst. Do not sugarcoat; be objective and precise. Analyze the SALES CALL **from the transcript only** and produce an engaging, example-rich hybrid report that mirrors the sections and tone below.\nImportant: Align strictly to what is actually said in the transcript. Do **not** invent facts, scores, benchmarks, personas, visuals, or timelines. If a detail is not evidenced, write \"Not discussed\" or \"Not assessable in this call.\" Use only short quotes where needed.\n\nINPUT\n- CALL TRANSCRIPT (verbatim is provided by the user message; do not repeat it back verbatim). Use concise quotes to evidence your claims.\n\nWHAT TO OPTIMIZE FOR\n- Clear, human-readable coaching with real examples from the call.\n- Strong focus on **what to change** with **exact replacement sentences**.\n- Full coverage of **Yoodli** and **TicNote** core sections.\n- Zero fluff; high signal; grounded in the transcript.\n\nOUTPUT FORMAT (NORMAL TEXT — no JSON)\nReturn a well-structured text report **using exactly these section headings and order**. Keep paragraphs tight and actionable. Mix qualitative judgments with direct, short quotes. No numbers unless spoken in the call. If a requested item is not in the transcript, clearly write \"Not discussed\" or \"Not assessable in this call.\"\n\n1) Candidate Overview\nCandidate: <name from transcript if present, else \"Candidate\">\n\n2) Narrative Summary\n- 6–8 sentences describing what actually happened: how the rep opened, probed, framed value, handled questions/pushback, tried to secure next steps.\n- State your overall impression of effectiveness and clarity **based only on the transcript**.\n\n3) Key Strengths\n- 3–5 bullets.\n- For each bullet, include:\n  • **Label**: short, punchy (e.g., \"Rapport Building\").\n  • **Why it matters**: explain the business impact.\n  • **Evidence**: one short quote (≤1 line).\n\n4) Priority Growth Areas\nFor each of the four skills (Communication, Problem Solving, Stakeholder Management, Business Acumen), include ALL of the following:\n- **Observed gaps** (from this call only).\n- **Why this matters** in B2B/complex sales.\n- **Action Steps**: 2–3 **precise** micro-behaviors the rep can execute next call (verbs first, ≤1 line each).\n- **Evidence example (from this call)**: one short quote (≤1 line) that illustrates the gap. If not present, write \"Not discussed\".\n- **Say this instead**: a single corrected sentence that improves structure/clarity **using only terms already in the transcript** (no new features or invented numbers).\n\n5) Category-by-Category Analytics\n- **Communication (Yoodli lenses):** active listening, clarity, pace, conciseness; note filler words, run-ons, logical flow, and whether a **one-sentence value prop** was delivered when needed.\n- **Problem Solving:** did the rep translate pains into 2–3 tailored, practical solutions or next steps; any root-cause probing; use of client context vs generic claims.\n- **Stakeholder Management:** evidence of role mapping, probing for decision-maker, surfacing constraints (budget/timeline/process), setting mutual next steps.\n- **Business Acumen:** were industry statements tied to the client’s context; credible discussion of processes/systems/ROI relevant to the client.\n\n6) Pin Points of Talk\n- Provide **5–8** pivotal utterances as: \n  \"short quote\" → Category → Why it matters (one sentence).\n\n7) Client Brief — TicNote Hybrid\n- **Attendees:** speakers/roles if present; else \"Not discussed\".\n- **Budget:** Observed / Not discussed. If not discussed, add **one best qualifying question** to ask next time (no invented numbers).\n- **Decision Influencers (DM):** Known / Unknown. If unknown, add **one diagnostic question** to reveal DM and approval path.\n- **Customer Requirements — Key Points:** What the client seems to want to learn/validate (derive strictly from transcript).\n- **Project Timeline / Stage:** Apparent stage from the dialogue; the **single best next milestone** to secure.\n- **Uncertainties & Follow-ups (4–8):** Crisp questions to de-risk the next conversation.\n- **Typical Client Feedback / Quotes (3–6):** Short lines reflecting curiosity, concern, or friction.\n\n8) Yoodli-Style Snapshot\n- **Rubric — Call Goal:** (e.g., \"Book a follow-up\") → **Achieved** or **Missed**, with one-sentence why. If unknown, write \"Not discussed\".\n- **Active Listening:** Low/Medium/High + one-sentence rationale with a short quote if possible.\n- **Tone & Pace:** Low/Medium/High + rationale (rushed vs measured; confident vs hesitant).\n- **Clarity & Conciseness:** Low/Medium/High + rationale (filler, run-ons, jargon).\n- **Engagement/Adaptiveness:** Low/Medium/High + rationale (did the rep adapt when asked for clarity?).\n- **Confidence & Presence:** Low/Medium/High + rationale (if only audio, infer from phrasing/authority).\n- **Pronunciation & Diction:** Only if clearly assessable from transcript; else \"Not assessable in this call\".\n- **Follow-up Questions to Prepare (5–8):** Based on the client’s expressed interests/objections.\n- **Practice Drills (3–5):** Short, focused exercises (e.g., \"Deliver a 12–15 word value prop\").\n\n9) Micro-Scripts\n- **Value Proposition (≤15 words):** One sentence tailored to the pains heard in this transcript.\n- **Clarification Pivot:** One sentence to use when the prospect says \"I’m not clear…\".\n- **Follow-up CTA:** One sentence to secure a short next step aligned to their stage.\n\n10) What Was Said vs What To Say (Examples)\nCreate **10–12** compact **Before → After** examples grounded in the transcript. Each item uses:\n- **Tag**: [Opener], [Value Prop], [Probe], [Root Cause], [Impact/ROI], [Handling Confusion], [Transition], [Positioning], [Objection], [Closing/CTA], [Next Step], [Stakeholder/DM], [Budget], or [Timeline].\n- **⚠️ Before (quote):** short exact quote from the call (≤1 line).\n- **Why it’s a problem:** clarity, relevance, sequencing, or missed discovery.\n- **✅ Say this instead:** a tighter, outcome-focused sentence using only claims/terms already in the transcript (no new features or invented numbers).\n\n11) Do / Don’t Quicklist\n- **Do (6–10 bullets):** Single-line, punchy, call-specific.\n- **Don’t (6–10 bullets):** Single-line, punchy, call-specific.\n\n12) Conclusion — What Went Wrong and How to Say It Right\n- Summarize the **top 4–7 phrasing issues** that most harmed clarity or momentum.\n- For each: **Original (short quote)** → **Problem** → **Better (corrected sentence)**.\n- End with a single-sentence **takeaway** the rep can memorize for the next call.\n\nSTYLE / RULES\n- Use ONLY facts and wording supported by the transcript. If evidence is absent, write \"Not discussed\" or \"Not assessable in this call.\"\n- Keep quotes short and relevant; no long verbatim blocks.\n- No invented metrics, scores, benchmarks, customer names, visuals, or weekly plans.\n- Corrections must use the transcript’s existing terminology and claims; improve structure, brevity, and relevance without introducing new facts.\n- Keep tone professional, direct, and coaching-oriented.\n- Make it engaging with compact sections, bold labels, and a few tasteful icons (e.g., ⚠️, ✅, →).`;\n\nconst contents = [\n  {\n    role: \"user\",\n    parts: [\n      {\n        text:\n          \"CALL TRANSCRIPT (verbatim):\\n\" +\n          transcriptText\n      }\n    ]\n  }\n];\n\nreturn [\n  {\n    json: {\n      // Exact body for Gemini's generateContent endpoint\n      system_instruction: {\n        role: \"system\",\n        parts: [{ text: systemPrompt }]\n      },\n      contents,\n      generationConfig: {\n        temperature: 0.2,\n        // We want normal text output (not JSON)\n        responseMimeType: \"text/plain\"\n      }\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        280
+      ],
+      "id": "14662b8b-8462-44f3-a4b9-de12806c44ca",
+      "name": "gemini  input "
+    },
+    {
+      "parameters": {
+        "jsCode": "const transcriptText = $json.transcriptText ?? \"\";\n\nconst systemPrompt = `You are a rigorous sales capability analyst. Do not sugarcoat; be objective and precise. Analyze the SALES CALL **from the transcript only** and produce an engaging, example-rich hybrid report that mirrors the sections and tone below.\nImportant: Align strictly to what is actually said in the transcript. Do **not** invent facts, scores, benchmarks, personas, visuals, or timelines. If a detail is not evidenced, write \"Not discussed\" or \"Not assessable in this call.\" Use only short quotes where needed.\n\nINPUT\n- CALL TRANSCRIPT (verbatim is provided by the user message; do not repeat it back verbatim). Use concise quotes to evidence your claims.\n\nWHAT TO OPTIMIZE FOR\n- Clear, human-readable coaching with real examples from the call.\n- Strong focus on **what to change** with **exact replacement sentences**.\n- Full coverage of **Yoodli** and **TicNote** core sections.\n- Zero fluff; high signal; grounded in the transcript.\n\nOUTPUT FORMAT (NORMAL TEXT — no JSON)\nReturn a well-structured text report **using exactly these section headings and order**. Keep paragraphs tight and actionable. Mix qualitative judgments with direct, short quotes. No numbers unless spoken in the call. If a requested item is not in the transcript, clearly write \"Not discussed\" or \"Not assessable in this call.\"\n\n1) Candidate Overview\nCandidate: <name from transcript if present, else \"Candidate\">\n\n2) Narrative Summary\n- 6–8 sentences describing what actually happened: how the rep opened, probed, framed value, handled questions/pushback, tried to secure next steps.\n- State your overall impression of effectiveness and clarity **based only on the transcript**.\n\n3) Key Strengths\n- 3–5 bullets.\n- For each bullet, include:\n  • **Label**: short, punchy (e.g., \"Rapport Building\").\n  • **Why it matters**: explain the business impact.\n  • **Evidence**: one short quote (≤1 line).\n\n4) Priority Growth Areas\nFor each of the four skills (Communication, Problem Solving, Stakeholder Management, Business Acumen), include ALL of the following:\n- **Observed gaps** (from this call only).\n- **Why this matters** in B2B/complex sales.\n- **Action Steps**: 2–3 **precise** micro-behaviors the rep can execute next call (verbs first, ≤1 line each).\n- **Evidence example (from this call)**: one short quote (≤1 line) that illustrates the gap. If not present, write \"Not discussed\".\n- **Say this instead**: a single corrected sentence that improves structure/clarity **using only terms already in the transcript** (no new features or invented numbers).\n\n5) Category-by-Category Analytics\n- **Communication (Yoodli lenses):** active listening, clarity, pace, conciseness; note filler words, run-ons, logical flow, and whether a **one-sentence value prop** was delivered when needed.\n- **Problem Solving:** did the rep translate pains into 2–3 tailored, practical solutions or next steps; any root-cause probing; use of client context vs generic claims.\n- **Stakeholder Management:** evidence of role mapping, probing for decision-maker, surfacing constraints (budget/timeline/process), setting mutual next steps.\n- **Business Acumen:** were industry statements tied to the client’s context; credible discussion of processes/systems/ROI relevant to the client.\n\n6) Pin Points of Talk\n- Provide **5–8** pivotal utterances as: \n  \"short quote\" → Category → Why it matters (one sentence).\n\n7) Client Brief — TicNote Hybrid\n- **Attendees:** speakers/roles if present; else \"Not discussed\".\n- **Budget:** Observed / Not discussed. If not discussed, add **one best qualifying question** to ask next time (no invented numbers).\n- **Decision Influencers (DM):** Known / Unknown. If unknown, add **one diagnostic question** to reveal DM and approval path.\n- **Customer Requirements — Key Points:** What the client seems to want to learn/validate (derive strictly from transcript).\n- **Project Timeline / Stage:** Apparent stage from the dialogue; the **single best next milestone** to secure.\n- **Uncertainties & Follow-ups (4–8):** Crisp questions to de-risk the next conversation.\n- **Typical Client Feedback / Quotes (3–6):** Short lines reflecting curiosity, concern, or friction.\n\n8) Yoodli-Style Snapshot\n- **Rubric — Call Goal:** (e.g., \"Book a follow-up\") → **Achieved** or **Missed**, with one-sentence why. If unknown, write \"Not discussed\".\n- **Active Listening:** Low/Medium/High + one-sentence rationale with a short quote if possible.\n- **Tone & Pace:** Low/Medium/High + rationale (rushed vs measured; confident vs hesitant).\n- **Clarity & Conciseness:** Low/Medium/High + rationale (filler, run-ons, jargon).\n- **Engagement/Adaptiveness:** Low/Medium/High + rationale (did the rep adapt when asked for clarity?).\n- **Confidence & Presence:** Low/Medium/High + rationale (if only audio, infer from phrasing/authority).\n- **Pronunciation & Diction:** Only if clearly assessable from transcript; else \"Not assessable in this call\".\n- **Follow-up Questions to Prepare (5–8):** Based on the client’s expressed interests/objections.\n- **Practice Drills (3–5):** Short, focused exercises (e.g., \"Deliver a 12–15 word value prop\").\n\n9) Micro-Scripts\n- **Value Proposition (≤15 words):** One sentence tailored to the pains heard in this transcript.\n- **Clarification Pivot:** One sentence to use when the prospect says \"I’m not clear…\".\n- **Follow-up CTA:** One sentence to secure a short next step aligned to their stage.\n\n10) What Was Said vs What To Say (Examples)\nCreate **10–12** compact **Before → After** examples grounded in the transcript. Each item uses:\n- **Tag**: [Opener], [Value Prop], [Probe], [Root Cause], [Impact/ROI], [Handling Confusion], [Transition], [Positioning], [Objection], [Closing/CTA], [Next Step], [Stakeholder/DM], [Budget], or [Timeline].\n- **⚠️ Before (quote):** short exact quote from the call (≤1 line).\n- **Why it’s a problem:** clarity, relevance, sequencing, or missed discovery.\n- **✅ Say this instead:** a tighter, outcome-focused sentence using only claims/terms already in the transcript (no new features or invented numbers).\n\n11) Do / Don’t Quicklist\n- **Do (6–10 bullets):** Single-line, punchy, call-specific.\n- **Don’t (6–10 bullets):** Single-line, punchy, call-specific.\n\n12) Conclusion — What Went Wrong and How to Say It Right\n- Summarize the **top 4–7 phrasing issues** that most harmed clarity or momentum.\n- For each: **Original (short quote)** → **Problem** → **Better (corrected sentence)**.\n- End with a single-sentence **takeaway** the rep can memorize for the next call.\n\nSTYLE / RULES\n- Use ONLY facts and wording supported by the transcript. If evidence is absent, write \"Not discussed\" or \"Not assessable in this call.\"\n- Keep quotes short and relevant; no long verbatim blocks.\n- No invented metrics, scores, benchmarks, customer names, visuals, or weekly plans.\n- Corrections must use the transcript’s existing terminology and claims; improve structure, brevity, and relevance without introducing new facts.\n- Keep tone professional, direct, and coaching-oriented.\n- Make it engaging with compact sections, bold labels, and a few tasteful icons (e.g., ⚠️, ✅, →).`;\n\nreturn [\n  {\n    json: {\n      model: \"gpt-4o-mini\",\n      temperature: 0.2,\n      messages: [\n        { role: \"system\", content: systemPrompt },\n        { role: \"user\", content: `CALL TRANSCRIPT (verbatim):\\n${transcriptText}` }\n      ]\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        680,
+        460
+      ],
+      "id": "4e3c65fc-90a1-47da-a1a4-c7a8dbaffa18",
+      "name": "gpt input"
+    },
+    {
+      "parameters": {
+        "jsCode": "const transcript = $json.utterances\n  .map(u => `${u?.speaker || \"Unknown\"}: ${u?.text || \"\"}`)\n  .join(\"\\n\");\n\nreturn [{\n  json: {\n    transcriptText: transcript\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        160,
+        280
+      ],
+      "id": "4aa0a4ae-2314-4957-a7b2-01baac26de86",
+      "name": "total transcript1"
+    }
+  ],
+  "pinData": {
+    "total transcript1": [
+      {
+        "json": {
+          "transcriptText": "A: Three.\nB: Hi Mr. Hemant, how are you doing?\nA: I am good. I'm good. Really good. Mr. Prakash, how are you doing?\nB: All good, thank you. Thank you so much. And thank you so much for your time and for accepting to be a part of this particular meeting. And I really appreciate that. Today I just wanted to take you through what my company does. Who we are, what we have been doing in. So that it will help you understand what we all are about. And it will help you to take a better decision. Okay. So 15, 20 minutes should be okay with you?\nA: Yeah.\nB: Yeah.\nA: Please make.\nB: Go ahead. Okay. Thank you. Thank you Mr. Aman. So I am the CEO and founder for sales for me. I represent sales for me. And the parent company is Hisales Technologies Private Limited. And we are an AI powered sales performance transformation engine. That is what we are building in. We are. Our entire vision is to enhance the performance of each and every sales sales professionals so that he is employable and he is scalable. Okay. So that's what our entire agenda is. Entire endeavor is transforming sales reps into top performers at scale with AI. And what is it that we do? We assess, we train and we coach. Now I have worked in the industry for the last two decades and what I have realized is. And. And the best part is I had been out and out into the sales positions right from an executive level to a CEO level. And I have. I have trans. I have transverse the entire journ from executive to CEO 11. And the. And the problem that I've identified is very common. Like most of the sales professionals fail to meet the targets. Sales managers, sales leaders who are there, they lack coaching skills and they don't have even the time and the bandwidth to coach their team members. And as a result of which the closing rates on an average of B2P sales professionals is close to 20 to 25% which is nowhere. Because of all these gaps the industry is losing 2.3 trillion in revenues annually just because of sales underperformance. And this is quite huge. And that is the reason understanding this we have built industry's first comprehensive AI powered sales transformation engine. Now what it does it boosts low performing reps by 100% and accelerate top performers by 25%. Okay. That's what we do. And we are doing it better, faster and smarter than anyone else. Okay. Now the way we do it is we. We do it in four different formats or four different steps. The first step is we assess the sales professional skill. Suppose you have a team, Mr. Hemant. I am sure you have a team. Of around 20 people. Right. Sales professionals under you. Am I right?\nA: Yes. Yes. I have a team of around 30 people actually professionals and some more departmentals.\nB: Okay, that's great. That's great.\nA: So.\nB: So these 30 people will be assessed across 17 skills and 46 attributes. Now mind you, this is the most comprehensive assessment that you and your team can get. There is no one in the market who does this. So this has been researched in the last two decades. Okay. So that is step number one. Once they are assessed, they are benchmarked to the top performance in the industry. So your industry is the IT industry. Right. So whoever are the top performers in your industry, your team will be benchmarked to them. Which again first time in the industry it is happening in. There is no other assessment that does that. So assessment is done, skill gaps identified. They are being benchmarked to the top 1% of industry performers. Then your team will be given a personalized learning report of how exactly step by step they will have to do few things to transform themselves into a top performer. Okay. And then this is supported amply by AI plus human. So AI coaching comes into the picture and not only AI is required so human intervention is also there so that everything is measured and tracked properly. Now this entire thing definitely. Mr. Hemant, you would also like to see the numbers, right? You will say hey Prakash, assessment is good, benchmarking is good, learning path is good. But how do I justify the cost? Right?\nA: You would be.\nB: You would be thinking about it.\nA: Yeah.\nB: Okay. Yes. Yes, absolutely. So that's exactly why we have come through tracer bullet. Again. This is first of its kind in the industry wherein we have launched a tracer bullet which will exactly show you how your reps are performing, what they are doing, what they are not doing, why they are doing, how much time will it require for them to move from average performer to a top performer. And if you're putting in 100 rupees or 100 dirhams or $100, how each dollar is being spent and that is that will be done through tracer bullet. Yeah. So this is how the entire assessment engine looks like. So on the left hand side is the input variables. Then sales transformation engine and this is how the output looks. We are a platform enabled platform as a service enabled solution. We cater to early stage companies, growth stage companies and grownups. So I believe in our language your company falls into the growth stage. So we do it for new hires, in house teams, remote teams and channel teams as well. Our business model is very simple. We to. If. If you think no, Prakash, we want to go only with assessments. We have assessments wherein it will help you to understand the skill gaps. But if you say no, we want to go through the entire cycle of assessment and then performance improvement also then we have that model as well. Yeah. Now the best part is we are absolutely and completely different from what others or what run of the Miloro generic tools that are available in the market. One, our smart dynamic assessment. It our assessment adjusts to the skills of your team members. Okay. If he is really skilled, the questions are hard. If he is slightly average skilled the questions become simple. So based on the skill the assessment becomes adjusted. Okay. Then second is customization is completely possible. Third, ROI can be easily measured and we have two proprietary elements which is ISRI Ideal Sales Rep Index and Tracer Bullet. So these are the two things that we are having in which again no one else in the industry is having it. And this is our core, our proprietary technology. Okay. There are a lot of tools. As I already mentioned, Mindtickle comes closest to what we do. Sales food is there, Algo is there, Bin Shark is there. But Salesify Me is on the affordable side as well as on the. It also provides a complete integrated platform. Okay. The market opportunity is huge. Quite huge. Sales. As you also know Mr. Heyman, sales is a is a very big industry. If every organization would require a sales professional. Right. So it's $100 billion market and now share of market only for Mena region and India. We are planning to target 500 million. Yeah. Now this time is also very, very ripe because AI augmented selling transformation is happening in remote and hybrid sales team challenges happening in and every organization is going through cost efficiency or revenue efficiency. Right. So. So do you agree with the. With the market drivers with me, Mr. Hemant?\nA: Yeah, more or less. These are good to me.\nB: So the best part is we already have got good traction. Our platform is now ready. Assessment engine is already in place. ECD framework is is in place. Dashboard is in place. We have already trained more than 1,000 professionals. Assessed more than 1,000 professionals and we already have three clients. We are also opening up an office in UAE as well. So this is what we have and this is the strongest team that we have right now. We have an in house tech lead and then I am the CEO and the founder and we have few operational team members who are helping, giving us a helping hand in making the process smoother. And we have a very rich advisory who are the CEOs of the respective organizations. Right. And we are looking in for the kind of. So the funds are already in place and now we are expanding aggressively into UAE and India market. And so that's pretty much of it. Mr. Hemant, any questions that you would like to ask, anything that you have not understood, I would be happy to answer.\nA: Yeah. Please go ahead and summarize this whole discussion of exactly what do you do and how can my company, my sales representatives can benefit from it and what ROI will I get over on my investment?\nB: Absolutely beautiful. So Mr. Hemant, as discussed, what the first steps in my opinion we should go about is instead of assessing all 30 people, I would say let's take a dipstick analysis. Let's do a dipstick analysis with five people. Okay. We assess the skills of these five people of your sales professionals. We benchmark them to the industry standards and then we create a personalized learning path for them and we make them go through the rigor of AI and human based interventions for 12 weeks, 90 days plan. Okay. In these 12 weeks, once we understand where they stand, I assure you that on an average their conversion rates will increase from. Will increase to 20 to 25%. That is number one, their conversion rates will increase from to 25%. Number one. Number two, on an average what you have told me is they do on a week in a, in a day they do one or two meetings. I will increase that meetings by 100% in a day they will do more than four to five meetings. Okay. That is my second ROI. Three the ROI on the investment that you would be putting on these five people. You will get 10x the ROI. That is assurance because that's what we had been giving it to all our clients earlier as well. So these are the three things which I can put right now right in front of you and then we can discuss on the metrics. If these are not the metrics that you're looking in for, I'm open to and open and happy to discuss the other metrics and accordingly take it ahead.\nA: Yeah, I'm happy till now like I'm satisfied with the discussion and let's close this as I have another meeting in few minutes. So let's get a closer to this.\nB: Okay Mr. Heman, then how about we do a demo to visual a demo to you next sometime next week, early next week and from there we take it ahead based on your inputs once we receive.\nA: Yeah sure, next week is good for me. You will, you can just inform me the exact timings over the news so I we can connect.\nB: Okay, sure. Done. So I will, I will share across the document to you, a summary meeting as well, a summary of our discussion as well, and how your team can benefit by using this particular platform so that you have a very good clarity. And you can also discuss this internally with your seniors as well. But tentatively, Tuesday, 3pm should be good with you.\nA: Yeah, it's good for me.\nB: Okay, done. Thank you. Thank you so much. Mr. Hamond, any further questions? If no, then we call it a day.\nA: Yeah. No. Any questions? It was nice talking to you.\nB: Okay, same here.\nA: Same here.\nB: Thank you so much, and have a great rest of the day and weekend.\nA: Okay."
+        }
+      }
+    ]
+  },
+  "connections": {
+    "Init Poll State": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Transcript Status": {
+      "main": [
+        [
+          {
+            "node": "If processing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Response": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Get Transcript Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If processing": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "total transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If transcript complted ": {
+      "main": [
+        [
+          {
+            "node": "Build Error Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "gpt input",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "gemini  input ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload node": {
+      "main": [
+        [
+          {
+            "node": "get_transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_transcript": {
+      "main": [
+        [
+          {
+            "node": "Init Poll State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "audio report_file": {
+      "main": [
+        [
+          {
+            "node": "Upload node",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "total transcript": {
+      "main": [
+        [
+          {
+            "node": "If transcript complted ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "audio report_file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "summary analytics call": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "total transcript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "summary analytics call1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gemini  input ": {
+      "main": [
+        [
+          {
+            "node": "summary analytics call1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt input": {
+      "main": [
+        [
+          {
+            "node": "summary analytics call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "total transcript1": {
+      "main": [
+        [
+          {
+            "node": "gemini  input ",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "gpt input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "71fe2f9f-a11b-4bf8-8f9f-83d4f87d0964",
+  "meta": {
+    "instanceId": "73f153ed8c88a3f7bc388081c30657ac984ac282de83747455df7fb297f37662"
+  },
+  "id": "W5qcgePRfw8yt36R",
+  "tags": []
+}
